@@ -485,6 +485,7 @@ async function selectCompany(accountId, companyName, accountName) {
     _selectedAccId = accountId;
     _selectedCoName = companyName;
     _selectedAcName = accountName;
+    setAccParam(accountId);
 
     // highlight selected
     document.querySelectorAll('.company-item').forEach(el => {
@@ -570,6 +571,7 @@ async function loadRightPanel(accountId) {
 
 function deselectAccount() {
     _selectedAccId = null;
+    setAccParam(null);
     _qtFinRows.clear();
     document.getElementById('finEmpty').style.display   = '';
     document.getElementById('finContent').style.display = 'none';
@@ -1013,6 +1015,84 @@ async function discardChanges() {
     if (_selectedAccId) await loadRightPanel(_selectedAccId);
 }
 
+// ── Remember where the user was across a refresh ─────────────────────────
+// The selected account lives in the URL (?acc=AC-0108) so a refresh — or a
+// copied link — reopens the same account. Filters, the search box, the QT
+// detail toggle and both panels' scroll positions are kept per browser tab
+// in sessionStorage, saved when the page is left (pagehide covers refresh,
+// close and navigation). Unsaved row edits are NOT kept: they were never
+// saved, and the Save bar already warns about them.
+const FIN_STATE_KEY = 'bx_fin_state';
+
+function setAccParam(accId) {
+    const url = new URL(location.href);
+    if (accId) url.searchParams.set('acc', accId); else url.searchParams.delete('acc');
+    // Clean URL (no .html): Vercel's .html redirect drops the query string.
+    history.replaceState(null, '', url.pathname.replace(/\.html$/, '') + url.search + url.hash);
+}
+
+function saveFinState() {
+    try {
+        sessionStorage.setItem(FIN_STATE_KEY, JSON.stringify({
+            search: document.getElementById('acctSearch')?.value || '',
+            from: _filterDateFrom, to: _filterDateTo, billing: _filterBillingStatus,
+            company: [..._filterCompanyQt], status: [..._filterStatus],
+            qtDetail: _qtDetailOpen,
+            treeScroll: document.getElementById('acctTree')?.scrollTop || 0,
+            rightScroll: document.getElementById('finRight')?.scrollTop || 0,
+            winScroll: window.scrollY || 0,
+        }));
+    } catch (e) { /* storage blocked — nothing to remember */ }
+}
+
+async function restoreFinState() {
+    let st = null;
+    try { st = JSON.parse(sessionStorage.getItem(FIN_STATE_KEY) || 'null'); } catch (e) {}
+    const accId = new URLSearchParams(location.search).get('acc');
+
+    if (st) {
+        // Setters below don't fire onChange, so nothing deselects/re-renders
+        // mid-restore; one renderTree() at the end applies them all.
+        _filterDateFrom = st.from || '';
+        _filterDateTo   = st.to || '';
+        _billDateFilter?.setValue({ start: _filterDateFrom || null, end: _filterDateTo || null });
+        _filterCompanyQt = new Set(st.company || []);
+        _filterStatus    = new Set(st.status || []);
+        _companyMS?.setValues([..._filterCompanyQt]);
+        _statusMS?.setValues([..._filterStatus]);
+        _filterBillingStatus = ['all', 'pending', 'billed'].includes(st.billing) ? st.billing : 'all';
+        document.querySelectorAll('#billingSegWrap .status-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bs === _filterBillingStatus));
+        repositionBillingSeg();
+        _qtDetailOpen = st.qtDetail !== false;
+        document.getElementById('btnQtDetail').classList.toggle('active', _qtDetailOpen);
+        const inp = document.getElementById('acctSearch');
+        inp.value = st.search || '';
+        document.getElementById('acctSearchClear').style.display = inp.value ? 'block' : 'none';
+        syncQuickDateButtons();
+        updateResetVisibility();
+        renderTree(inp.value.toLowerCase());
+    }
+
+    const acc = accId && _allAccounts.find(a => a.account_id === accId);
+    if (acc) {
+        await selectCompany(acc.account_id, acc.company_name || acc.account_id, acc.account_name);
+        // Unfold the selected company's group in the tree so it's visible.
+        document.querySelector('.company-item.active')?.closest('.acct-group')?.querySelector('.acct-hdr')?.classList.add('open');
+    } else if (accId) {
+        setAccParam(null); // account gone or no access — drop the stale param
+    }
+
+    if (st) requestAnimationFrame(() => {
+        const tree = document.getElementById('acctTree');
+        const right = document.getElementById('finRight');
+        if (tree) tree.scrollTop = st.treeScroll || 0;
+        if (right && acc) right.scrollTop = st.rightScroll || 0;
+        if (st.winScroll) window.scrollTo(0, st.winScroll);
+    });
+}
+
+window.addEventListener('pagehide', saveFinState);
+
 // ── Init ───────────────────────────────────────────────────────────────────
 async function initPage() {
     sessionStorage.removeItem('bx_perms_bfinance');
@@ -1020,6 +1100,10 @@ async function initPage() {
     if (!canFinance('view')) { window.location.replace('/index.html'); return; }
     initFinanceFilters();
     await loadLeftPanel();
+    // Never let a bad saved state break the page — worst case it just
+    // opens fresh, like before this feature existed.
+    try { await restoreFinState(); }
+    catch (e) { console.warn('[Finance] restore state failed:', e); try { sessionStorage.removeItem(FIN_STATE_KEY); } catch (_) {} }
 }
 
 initPage().catch(e => {
