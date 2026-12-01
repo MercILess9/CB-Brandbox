@@ -230,7 +230,7 @@ async function loadLeftPanel() {
         // and the id lists below go into the URL — both have hard limits.
         const { data: finRows, error: e1 } = await fetchAllRows(() => supabaseClient
             .from('b_finance_qt')
-            .select('qt_id, bill_date, actual_amount, receipt_date, receipt_no')
+            .select('qt_id, bill_date, actual_amount, receipt_date, receipt_no, invoice')
             .order('id'));
         if (e1) throw e1;
 
@@ -328,6 +328,7 @@ async function loadLeftPanel() {
             if (r.bill_date)     m.searchTerms.add(r.bill_date);
             if (r.receipt_date)  m.searchTerms.add(r.receipt_date);
             if (r.receipt_no)    m.searchTerms.add(r.receipt_no.toLowerCase());
+            if (r.invoice)       m.searchTerms.add(r.invoice.toLowerCase()); // BL… numbers
         });
 
         // Step 4: Get account/company info

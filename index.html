@@ -388,6 +388,11 @@
             { key: 'baccount',    label: 'B-ACCOUNT',    icon: 'bi-person-vcard-fill',   href: 'b-account/b-opportunity-list.html', live: true },
             { key: 'bcommission', label: 'B-COMMISSION', icon: 'bi-graph-up-arrow',      href: null, live: false },
             { key: 'bfinance',    label: 'B-FINANCE',    icon: 'bi-wallet2',             href: '/b-finance/b-finance-list.html', live: true },
+            // External link, not a Brandbox project: no member table, so
+            // everyone signed in gets the card (open: true skips the
+            // per-user access check). Status/order/label/icon still come
+            // from Settings → Projects like any other card.
+            { key: 'bhr',         label: 'B-HR',         icon: 'bi-people-fill',         href: 'https://team.brandstromx.co.th', live: true, external: true, open: true },
         ];
 
         function renderGrid(access, sysProj = [], isGod = false) {
@@ -415,7 +420,7 @@
                 if (row.icon) projectIcon[row.key] = row.icon;
             });
 
-            const visible = PROJECTS.filter(p => access[p.key] && (isGod || projectStatus[p.key] !== 'hidden'));
+            const visible = PROJECTS.filter(p => (p.open || access[p.key]) && (isGod || projectStatus[p.key] !== 'hidden'));
             visible.sort((a, b) => (sortOrder[a.key] ?? 999) - (sortOrder[b.key] ?? 999));
 
             if (!visible.length) {
@@ -441,7 +446,8 @@
                 // who'd need to get in to flip the switch back anyway.
                 if (built && (status === 'active' || isGod)) {
                     const cls = status === 'active' ? 'app-card' : 'app-card disabled';
-                    return `<a href="${p.href}" class="${cls}"><i class="bi ${icon}"></i><span>${displayLabel}</span><div class="status-tag">ENTER SYSTEM</div></a>`;
+                    const ext = p.external ? ' target="_blank" rel="noopener"' : '';
+                    return `<a href="${p.href}"${ext} class="${cls}"><i class="bi ${icon}"></i><span>${displayLabel}</span><div class="status-tag">${p.external ? 'OPEN LINK' : 'ENTER SYSTEM'}</div></a>`;
                 }
                 // Two different reasons a card ends up disabled: never
                 // built yet (COMING SOON) vs built but switched off by an
