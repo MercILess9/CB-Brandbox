@@ -14,7 +14,7 @@
     <script src="b-finance.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/system/theme.css?v=2">
-    <link rel="stylesheet" href="b-finance.css?v=2">
+    <link rel="stylesheet" href="b-finance.css?v=3">
 </head>
 <body>
 
@@ -734,6 +734,22 @@ function applyFinFilters() {
     renderRightPanel(opps, _cachedQtByOpp);
 }
 
+// Copy a QT number from its block header. stopPropagation keeps the click
+// from also toggling the QT block open/closed (the header's own onclick).
+async function copyQtNumber(ev, btn, text) {
+    ev.stopPropagation();
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+    }
+    const ic = btn.querySelector('i');
+    ic.className = 'bi bi-check2'; btn.classList.add('copied');
+    setTimeout(() => { ic.className = 'bi bi-copy'; btn.classList.remove('copied'); }, 1200);
+}
+
 function oppMatchesSearch(opp, s) {
     const has = v => v != null && String(v).toLowerCase().includes(s);
     if ([opp.opportunity_id, opp.opportunity_name, opp.owner, opp.status].some(has)) return true;
@@ -812,6 +828,7 @@ function renderQtBlock(qt, qtCount) {
     <div class="qt-block">
         <div class="qt-hdr${autoOpen ? ' open' : ''}" onclick="this.classList.toggle('open');const b=this.nextElementSibling;b.style.display=this.classList.contains('open')?'block':'none';if(this.classList.contains('open'))syncTextareaHeights(b)">
             <span class="qt-num">${esc(qt.qt_number||qt.qt_id)}</span>
+            <button type="button" class="qt-copy-btn" title="Copy QT number" onclick="copyQtNumber(event, this, '${esc(qt.qt_number||qt.qt_id)}')"><i class="bi bi-copy"></i></button>
             ${qt.company_qt ? `<span class="qt-co-badge">${esc(qt.company_qt)}</span>` : ''}
             ${qtCount > 1 ? `<div class="qt-nums">
                 <div class="qt-num-item">

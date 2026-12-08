@@ -479,6 +479,9 @@ body { font-family: 'Inter', 'Sarabun', sans-serif; background: var(--c-bg); col
 .qt-hdr.open .qt-chevron { transform: rotate(180deg); }
 
 .qt-num { font-size: 0.88rem; font-weight: 800; color: var(--c-dark); }
+.qt-copy-btn { border: 0; background: transparent; color: var(--c-muted); padding: 2px 4px; margin-left: -2px; border-radius: 6px; font-size: 0.78rem; line-height: 1; cursor: pointer; transition: color .15s, background .15s; }
+.qt-copy-btn:hover { color: var(--c-dark); background: var(--c-accent-light); }
+.qt-copy-btn.copied { color: #16a34a; }
 .qt-co-badge {
     font-size: 0.68rem; font-weight: 800; color: var(--c-accent);
     background: var(--c-dark); border-radius: 6px; padding: 3px 9px; flex-shrink: 0;
