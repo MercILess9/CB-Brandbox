@@ -719,7 +719,28 @@ function applyFinFilters() {
         );
     }
 
+    // Search box narrows the cards too, not just the account list: a search
+    // that hits an opportunity (its ID/name/owner, a QT number, or any
+    // finance-row value such as BL/INV, amount, date, detail, remark) shows
+    // only those cards. A search that only matched the account itself
+    // (account/company name, tax ID, contact…) matches no card, so every
+    // card stays visible rather than an empty panel.
+    const s = (document.getElementById('acctSearch')?.value || '').trim().toLowerCase();
+    if (s) {
+        const hits = opps.filter(opp => oppMatchesSearch(opp, s));
+        if (hits.length) opps = hits;
+    }
+
     renderRightPanel(opps, _cachedQtByOpp);
+}
+
+function oppMatchesSearch(opp, s) {
+    const has = v => v != null && String(v).toLowerCase().includes(s);
+    if ([opp.opportunity_id, opp.opportunity_name, opp.owner, opp.status].some(has)) return true;
+    return (_cachedQtByOpp.get(opp.opportunity_id) || []).some(qt =>
+        [qt.qt_number, qt.company_qt].some(has) ||
+        qt.finRows.some(r => [r.invoice, r.receipt_no, r.actual_amount, r.bill_date, r.receipt_date, r.detail, r.remark, r.quotation_sub].some(has))
+    );
 }
 
 function oppStatusClass(status) {
